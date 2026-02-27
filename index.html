@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudioOS Tactical Harmonic Warfare</title>
+
+<style>
+body {
+  font-family: monospace;
+  background: #111;
+  color: #eee;
+  text-align: center;
+  margin: 0;
+}
+
+h2 {
+  margin-top: 10px;
+}
+
+#board {
+  display: grid;
+  grid-template-columns: repeat(12, 32px);
+  gap: 2px;
+  margin: 20px auto;
+  width: max-content;
+}
+
+.cell {
+  width: 32px;
+  height: 32px;
+  background: #222;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 9px;
+  border-radius: 4px;
+}
+
+.player { background: #244; }
+.enemy { background: #422; }
+.selected { outline: 2px solid yellow; }
+
+#log {
+  height: 120px;
+  overflow: auto;
+  border-top: 1px solid #444;
+  padding: 8px;
+  font-size: 12px;
+  text-align: left;
+}
+
+button {
+  padding: 10px 16px;
+  margin-bottom: 10px;
+  border: none;
+  background: #333;
+  color: #fff;
+  border-radius: 6px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Tube War Alpha</h2>
+
+<div id="board"></div>
+
+<button onclick="endTurn()">End Turn</button>
+
+<div id="log"></div>
+
+<script>
+const board = document.getElementById("board");
+const log = document.getElementById("log");
+
+let selected = null;
+let currentTeam = "player";
+const size = 12;
+let units = [];
+
+function rollInitiative() {
+  return Math.floor(Math.random() * 30) + 1;
+}
+
+function createUnit(team, x, y, type="normal") {
+  return {
+    team,
+    x,
+    y,
+    hp: 100,
+    initiative: rollInitiative(),
+    type
+  };
+}
+
+function spawnUnits() {
+  units = [];
+  for (let i = 0; i < 6; i++) {
+    units.push(createUnit("player", 0, i * 2, i < 2 ? "military" : "normal"));
+    units.push(createUnit("enemy", 11, i * 2, i < 2 ? "military" : "normal"));
+  }
+}
+
+function drawBoard() {
+  board.innerHTML = "";
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const cell = document.createElement("div");
+      cell.classList.add("cell");
+      const unit = units.find(u => u.x === x && u.y === y);
+
+      if (unit) {
+        cell.textContent = unit.hp;
+        cell.classList.add(unit.team);
+        if (selected === unit) cell.classList.add("selected");
+      }
+
+      cell.onclick = () => handleClick(x, y);
+      board.appendChild(cell);
+    }
+  }
+}
+
+function distance(a, b) {
+  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+}
+
+function handleClick(x, y) {
+  const clickedUnit = units.find(u => u.x === x && u.y === y);
+
+  if (clickedUnit && clickedUnit.team === currentTeam) {
+    selected = clickedUnit;
+    drawBoard();
+    return;
+  }
+
+  if (selected) {
+    const target = units.find(u => u.x === x && u.y === y);
+    const dist = Math.abs(selected.x - x) + Math.abs(selected.y - y);
+
+    if (target && target.team !== currentTeam && dist <= 1) {
+      attack(selected, target);
+      selected = null;
+      drawBoard();
+      return;
+    }
+
+    if (!target && dist <= 2) {
+      selected.x = x;
+      selected.y = y;
+      selected = null;
+      drawBoard();
+    }
+  }
+}
+
+function attack(attacker, defender) {
+  let damage = 20;
+
+  // Morale bonus
+  units.forEach(u => {
+    if (u.team === attacker.team && u !== attacker && distance(u, attacker) <= 4) {
+      damage += 5;
+    }
+  });
+
+  // Military reflect (20%)
+  if (defender.type === "military" && Math.random() < 0.2) {
+    logMessage("Reflect triggered!");
+    attacker.hp -= damage;
+    return;
+  }
+
+  defender.hp -= damage;
+  logMessage(attacker.team + " hit for " + damage);
+
+  if (defender.hp <= 0) {
+    units = units.filter(u => u !== defender);
+    logMessage(defender.team + " unit destroyed!");
+  }
+}
+
+function endTurn() {
+  currentTeam = currentTeam === "player" ? "enemy" : "player";
+  logMessage("Turn: " + currentTeam);
+}
+
+function logMessage(msg) {
+  log.innerHTML += msg + "<br>";
+  log.scrollTop = log.scrollHeight;
+}
+
+spawnUnits();
+drawBoard();
+</script>
+
+</body>
+</html>
